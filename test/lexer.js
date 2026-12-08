@@ -434,3 +434,49 @@ test('isWhitespace should work', (t) => {
   t.is(isWhitespaceChar('\t'), true)
   t.is(isWhitespaceChar('x'), false)
 })
+
+test('lexSkipTag should treat markup-looking content as raw text at EOF', (t) => {
+  const str = '<textarea></div><img src=x>'
+  const state = { str, position: ps(10), tokens: [] }
+  lexSkipTag('textarea', state)
+  t.is(state.position.index, str.length)
+  t.deepEqual(state.tokens, [
+    {
+      type: 'text',
+      content: '</div><img src=x>',
+      position: { start: ps(10), end: ps(str.length) },
+    },
+  ])
+})
+
+test('lexSkipTag should consume everything after <plaintext> as raw text', (t) => {
+  const str = '<plaintext>foo</plaintext><img src=x>'
+  const state = { str, position: ps(11), tokens: [] }
+  lexSkipTag('plaintext', state)
+  t.is(state.position.index, str.length)
+  t.deepEqual(state.tokens, [
+    {
+      type: 'text',
+      content: 'foo</plaintext><img src=x>',
+      position: { start: ps(11), end: ps(str.length) },
+    },
+  ])
+})
+
+test('lexSkipTag should still stop at the matching close tag before EOF', (t) => {
+  const str = '<textarea>abc</textarea><img src=x>'
+  const finish = str.indexOf('<img')
+  const state = { str, position: ps(10), tokens: [] }
+  lexSkipTag('textarea', state)
+  t.is(state.position.index, finish)
+  t.deepEqual(state.tokens, [
+    {
+      type: 'text',
+      content: 'abc',
+      position: { start: ps(10), end: ps(13) },
+    },
+    { type: 'tag-start', close: true, position: { start: ps(13) } },
+    { type: 'tag', content: 'textarea' },
+    { type: 'tag-end', close: false, position: { end: ps(finish) } },
+  ])
+})
