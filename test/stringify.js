@@ -93,3 +93,37 @@ test('stringify() should prefer double quotes if requested', (t) => {
     output,
   )
 })
+
+test('stringify() should keep raw text element content inert on round trips', (t) => {
+  // malformed input where a parent closes inside a raw text element must
+  // not let the trailing content escape as live markup (mutation XSS)
+  const tags = [
+    'textarea',
+    'title',
+    'iframe',
+    'xmp',
+    'noembed',
+    'noframes',
+    'noscript',
+    'script',
+    'style',
+  ]
+  for (const tag of tags) {
+    const input = `<div><${tag}></div><img src=x onerror=alert(1)>`
+    const output = stringify(parse(input))
+    t.is(
+      output,
+      `<div><${tag}></div><img src=x onerror=alert(1)></${tag}></div>`,
+      tag,
+    )
+  }
+
+  const truncated = '<div><textarea><img src=x onerror=alert(1)>'
+  t.is(
+    stringify(parse(truncated)),
+    '<div><textarea><img src=x onerror=alert(1)></textarea></div>',
+  )
+
+  const plaintext = '<plaintext>x</plaintext><img src=x onerror=alert(1)>'
+  t.is(stringify(parse(plaintext)), plaintext + '</plaintext>')
+})

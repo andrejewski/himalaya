@@ -274,10 +274,41 @@ export function lexSkipTag(tagName, state) {
   const safeTagName = tagName.toLowerCase()
   const len = str.length
   let index = position.index
+  if (safeTagName === 'plaintext') {
+    // <plaintext> consumes the rest of the input as text; it has no
+    // closing tag in the HTML specification, so a literal "</plaintext>"
+    // inside the content must not end it.
+    if (position.index < len) {
+      const textStart = copyPosition(position)
+      jumpPosition(position, str, len)
+      tokens.push({
+        type: 'text',
+        content: str.slice(textStart.index, len),
+        position: {
+          start: textStart,
+          end: copyPosition(position),
+        },
+      })
+    }
+    return
+  }
   while (index < len) {
     const nextTag = str.indexOf('</', index)
     if (nextTag === -1) {
-      lexText(state)
+      // no closing tag remains: the rest of the input is raw text content,
+      // even where it looks like markup (EOF inside a raw text element)
+      if (position.index < len) {
+        const textStart = copyPosition(position)
+        jumpPosition(position, str, len)
+        tokens.push({
+          type: 'text',
+          content: str.slice(textStart.index, len),
+          position: {
+            start: textStart,
+            end: copyPosition(position),
+          },
+        })
+      }
       break
     }
 
